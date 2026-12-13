@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VYBRA TV — Web</title>
+<meta name="description" content="VYBRA TV en el navegador: ingresá con tu código de 8 dígitos y mirá tus canales sin instalar nada.">
+<meta name="theme-color" content="#0a0618">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0618; --bg2:#140b2e; --card:#1b1140; --card2:#241657;
+    --violet:#9d2cff; --violet2:#c084fc; --cyan:#22d3ee;
+    --text:#f5f0ff; --muted:#b9aed6; --error:#ffb3b3; --ok:#7ef0b2;
+    --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none !important}
+
+  /* ---------- Puerta de código ---------- */
+  #gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:radial-gradient(900px 600px at 50% -10%,#3b1470 0%,var(--bg) 60%)}
+  .gate-card{width:100%;max-width:400px;background:rgba(27,17,64,.85);
+    border:1px solid #3a2475;border-radius:24px;padding:36px 28px;text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .gate-card img{width:92px;height:92px;border-radius:22px}
+  .gate-card h1{margin:16px 0 4px;font-size:30px;letter-spacing:1px}
+  .gate-card h1 span{color:var(--violet2)}
+  .gate-card p{color:var(--muted);margin:0 0 24px;font-size:15px;line-height:1.45}
+  #codigo{width:100%;font-size:30px;letter-spacing:10px;text-align:center;
+    padding:14px 8px;border-radius:14px;border:2px solid #3a2475;background:#0d0722;
+    color:var(--text);outline:none}
+  #codigo:focus{border-color:var(--violet)}
+  #btn-entrar{width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;
+    background:linear-gradient(90deg,var(--violet),#6d28d9);color:#fff;
+    font-size:17px;font-weight:700}
+  #btn-entrar:disabled{opacity:.55}
+  #gate-error{min-height:22px;margin-top:14px;color:var(--error);font-size:14px}
+  #gate-ok{color:var(--ok);font-size:15px;font-weight:600;margin-top:6px}
+
+  /* ---------- App ---------- */
+  header{position:sticky;top:0;z-index:30;background:rgba(10,6,24,.92);
+    backdrop-filter:blur(10px);border-bottom:1px solid #2a1a5c;
+    padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header img{width:40px;height:40px;border-radius:10px}
+  header .brand{font-size:20px;font-weight:800;letter-spacing:.5px}
+  header .brand span{color:var(--violet2)}
+  #dias{margin-left:auto;background:#241657;border:1px solid #3a2475;color:var(--cyan);
+    padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+  #btn-salir{background:none;border:1px solid #3a2475;color:var(--muted);
+    padding:7px 12px;border-radius:999px;font-size:13px}
+  main{max-width:1280px;margin:0 auto;padding:16px}
+  #player-wrap{background:#000;border-radius:var(--radius);overflow:hidden;
+    border:1px solid #2a1a5c}
+  video{width:100%;aspect-ratio:16/9;display:block;background:#000}
+  #now{display:flex;align-items:center;gap:10px;padding:12px 4px 4px;flex-wrap:wrap}
+  #now-name{font-size:18px;font-weight:700}
+  #now-status{color:var(--muted);font-size:14px}
+  .nav-btn{background:var(--card);border:1px solid #3a2475;color:var(--text);
+    border-radius:10px;padding:8px 14px;font-size:15px}
+  #btn-fav{margin-left:auto}
+  #toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 12px;align-items:center}
+  #buscar{flex:1;min-width:200px;padding:12px 16px;border-radius:12px;
+    border:1px solid #3a2475;background:#0d0722;color:var(--text);font-size:16px;outline:none}
+  #buscar:focus{border-color:var(--violet)}
+  .toggle{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;
+    background:var(--card);border:1px solid #3a2475;padding:10px 14px;border-radius:12px}
+  #cats{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:thin}
+  .cat{white-space:nowrap;background:var(--card);border:1px solid #3a2475;
+    color:var(--muted);padding:9px 16px;border-radius:999px;font-size:14px;font-weight:600}
+  .cat.active{background:linear-gradient(90deg,var(--violet),#6d28d9);color:#fff;border-color:transparent}
+  #resumen{color:var(--muted);font-size:13px;margin:2px 0 12px}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .chan{background:var(--card);border:1px solid #2a1a5c;border-radius:var(--radius);
+    padding:14px 10px 12px;text-align:center;color:var(--text);position:relative;
+    transition:border-color .15s, transform .15s}
+  .chan:hover{border-color:var(--violet)}
+  .chan.playing{border-color:var(--cyan)}
+  .chan .logo{height:64px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+  .chan .logo img{max-height:64px;max-width:100%;object-fit:contain}
+  .chan .initials{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;
+    justify-content:center;font-size:22px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,var(--violet),#4c1d95)}
+  .chan .name{font-size:14px;font-weight:600;line-height:1.3;min-height:36px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .badge{position:absolute;top:8px;right:8px;font-size:10px;font-weight:800;
+    padding:3px 7px;border-radius:999px;letter-spacing:.4px}
+  .badge.web{background:#064e3b;color:var(--ok)}
+  .badge.app{background:#4a2b12;color:#fbbf24}
+  .chan .star{position:absolute;top:6px;left:8px;background:none;border:0;
+    color:#6b5ca5;font-size:18px;padding:2px}
+  .chan .star.on{color:#fbbf24}
+  #vacio{color:var(--muted);text-align:center;padding:48px 16px;font-size:15px;line-height:1.6}
+  footer{color:#6b5ca5;text-align:center;font-size:12px;padding:28px 16px 40px;line-height:1.6}
+  @media (max-width:640px){
+    #grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+    main{padding:10px}
+    #now-name{font-size:16px}
+  }
+</style>
+</head>
+<body>
+
+<!-- Puerta de código -->
+<section id="gate">
+  <div class="gate-card">
+    <img src="icon-192.png" alt="VYBRA TV">
+    <h1>VYBRA <span>TV</span></h1>
+    <p id="gate-text">Ingresá tu código de 8 dígitos para mirar tus canales en el navegador.</p>
+    <input id="codigo" inputmode="numeric" autocomplete="one-time-code"
+           maxlength="8" placeholder="••••••••" aria-label="Código de 8 dígitos">
+    <button id="btn-entrar">Entrar</button>
+    <div id="gate-ok" class="hidden">✅ Acceso autorizado</div>
+    <div id="gate-error"></div>
+  </div>
+</section>
+
+<!-- App -->
+<div id="app" class="hidden">
+  <header>
+    <img src="icon-192.png" alt="">
+    <div class="brand">VYBRA <span>TV</span></div>
+    <div id="dias" class="hidden"></div>
+    <button id="btn-salir">Salir</button>
+  </header>
+  <main>
+    <div id="player-wrap">
+      <video id="video" controls playsinline></video>
+    </div>
+    <div id="now">
+      <button class="nav-btn" id="btn-prev" title="Canal anterior">◀</button>
+      <button class="nav-btn" id="btn-next" title="Canal siguiente">▶</button>
+      <div>
+        <div id="now-name">Elegí un canal</div>
+        <div id="now-status"></div>
+      </div>
+      <button class="nav-btn hidden" id="btn-fav">☆ Favorito</button>
+    </div>
+
+    <div id="toolbar">
+      <input id="buscar" type="search" placeholder="Buscar canal… (ej.: TN, ESPN, HBO)">
+      <label class="toggle">
+        <input type="checkbox" id="solo-web"> Solo los que andan en web
+      </label>
+    </div>
+    <nav id="cats"></nav>
+    <div id="resumen"></div>
+    <div id="grid"></div>
+    <div id="vacio" class="hidden"></div>
+  </main>
+  <footer>
+    VYBRA TV Web · Los canales marcados SOLO APP se miran desde la aplicación Vybra TV.<br>
+    Cada navegador cuenta como un dispositivo de tu código.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   VYBRA TV Web (versión gratis, sin servidor)
+   - Mismo panel y mismo código de 8 dígitos que las apps
+     (Supabase, RPC validar_codigo_app, p_app='iptv').
+   - Revalidación cada 60 s: si el código vence o se desactiva
+     en el panel, el acceso web se corta solo.
+   - La lista es la misma de Vybra TV (tvplay_config), con
+     suplentes automáticos (vybra-backup).
+   - Sin servidor no hay proxy: en una página HTTPS el navegador
+     bloquea los canales HTTP (quedan marcados SOLO APP) y los
+     que no permiten CORS. Para esos está la app o la versión
+     con VPS.
+   ============================================================ */
+const SUPABASE_URL = "https://kvthbonhaamxmfqmeemi.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2dGhib25oYWFteG1mcW1lZW1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MTQ3MzIsImV4cCI6MjExMjE5MDczMn0.KG6LqYx2YyLzoscX0pWrCy4I9Roi2UpaLVE_jmBF2PE";
+const PLAYLIST_POR_DEFECTO =
+  "https://raw.githubusercontent.com/electrodomainok-dotcom/vybra-tvplay/refs/heads/tvplay/listas/lista-combinada.m3u";
+const REVALIDAR_MS = 60_000;
+
+const $ = (id) => document.getElementById(id);
+const esPaginaSegura = location.protocol === "https:";
+
+/* ---------- Dispositivo ---------- */
+function deviceId() {
+  let id = localStorage.getItem("vybra_web_device");
+  if (!id) {
+    id = "web-" + (crypto.randomUUID ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now().toString(36));
+    localStorage.setItem("vybra_web_device", id);
+  }
+  return id;
+}
+function deviceNombre() {
+  const ua = navigator.userAgent;
+  const navegador = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera"
+    : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome"
+    : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  const sistema = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad"
+    : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows"
+    : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  return "Navegador " + navegador + (sistema ? " · " + sistema : "");
+}
+
+/* ---------- Panel (Supabase) ---------- */
+async function rpc(nombre, cuerpo) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + nombre, {
+    method: "POST",
+    headers: { "Content-Type": "application/json",
+               apikey: SUPABASE_ANON_KEY,
+               Authorization: "Bearer " + SUPABASE_ANON_KEY },
+    body: JSON.stringify(cuerpo),
+  });
+  if (!r.ok) throw new Error("rpc " + r.status);
+  return r.json();
+}
+/* Devuelve: ok | no_existe | vencido | desactivado | otro_dispositivo | sin_conexion */
+async function validarCodigo(codigo) {
+  try {
+    const res = await rpc("validar_codigo_app", {
+      p_codigo: codigo, p_device: deviceId(), p_app: "iptv",
+      p_nombre: deviceNombre(),
+    });
+    return String(res).trim();
+  } catch { return "sin_conexion"; }
+}
+const MENSAJES = {
+  no_existe: "Ese código no existe. Revisá que esté bien escrito.",
+  vencido: "Tu código venció. Comunicate con tu proveedor para renovarlo.",
+  desactivado: "Este código está desactivado. Comunicate con tu proveedor.",
+  otro_dispositivo: "Este código ya alcanzó el máximo de 4 dispositivos en Vybra TV.",
+  sin_conexion: "No se pudo validar. Revisá tu conexión e intentá de nuevo.",
+};
+const esRechazo = (r) => ["vencido","desactivado","otro_dispositivo","no_existe"].includes(r);
+
+async function mostrarDias(codigo) {
+  try {
+    const j = await rpc("estado_codigo_app", { p_codigo: codigo });
+    if (j && typeof j.dias_restantes === "number") {
+      $("dias").textContent = j.dias_restantes >= 1
+        ? "Días restantes: " + j.dias_restantes
+        : "Quedan " + (j.horas_restantes || 0) + " horas";
+      $("dias").classList.remove("hidden");
+    }
+  } catch { /* sin dato, no se muestra */ }
+}
+
+/* ---------- Lista de canales ---------- */
+async function playlistUrl() {
+  try {
+    const r = await fetch(SUPABASE_URL +
+      "/rest/v1/tvplay_config?clave=eq.playlist_url&select=valor", {
+      headers: { apikey: SUPABASE_ANON_KEY,
+                 Authorization: "Bearer " + SUPABASE_ANON_KEY },
+    });
+    if (r.ok) {
+      const filas = await r.json();
+      const v = filas[0] && String(filas[0].valor || "").trim();
+      if (v && /^https?:\/\//.test(v)) return v;
+    }
+  } catch { /* sigue con la de siempre */ }
+  return PLAYLIST_POR_DEFECTO;
+}
+
+function parsearM3U(texto) {
+  const canales = [];
+  let actual = null;
+  for (const lineaCruda of texto.split(/\r?\n/)) {
+    const linea = lineaCruda.trim();
+    if (linea.startsWith("#EXTINF")) {
+      const attrs = {};
+      for (const m of linea.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[m[1]] = m[2];
+      const nombre = linea.slice(linea.lastIndexOf(",") + 1).trim() || "Canal";
+      actual = {
+        nombre,
+        logo: attrs["tvg-logo"] || "",
+        grupo: attrs["group-title"] || "Otros",
+        suplentes: (attrs["vybra-backup"] || "").split("|").map(s => s.trim()).filter(Boolean),
+        url: "",
+      };
+    } else if (actual && /^https?:\/\//.test(linea)) {
+      actual.url = linea;
+      actual.clave = actual.nombre + "|" + actual.url;
+      canales.push(actual);
+      actual = null;
+    }
+  }
+  return canales;
+}
+
+/* Fuentes en orden de intento. En página HTTPS el navegador bloquea
+   HTTP, así que van primero las HTTPS y las HTTP ni se intentan. */
+function fuentesDe(canal) {
+  const todas = [canal.url, ...canal.suplentes];
+  if (!esPaginaSegura) return todas;
+  return todas.filter(u => u.startsWith("https://"));
+}
+const andaEnWeb = (canal) => fuentesDe(canal).length > 0;
+
+/* ---------- Estado ---------- */
+let canales = [], categorias = [], categoriaActual = "Argentina";
+let visibles = [], canalActual = null, hls = null, intento = 0;
+let codigoActual = null, timerRevalidar = null;
+const favoritos = new Set(JSON.parse(localStorage.getItem("vybra_web_favs") || "[]"));
+const guardarFavs = () =>
+  localStorage.setItem("vybra_web_favs", JSON.stringify([...favoritos]));
+
+/* ---------- Puerta ---------- */
+function mostrarGate(mensaje) {
+  detenerReproductor();
+  clearInterval(timerRevalidar); timerRevalidar = null;
+  codigoActual = null;
+  $("app").classList.add("hidden");
+  $("gate").classList.remove("hidden");
+  $("gate-ok").classList.add("hidden");
+  $("gate-error").textContent = mensaje || "";
+  $("btn-entrar").disabled = false;
+  $("btn-entrar").textContent = "Entrar";
+}
+
+async function entrar(codigo, automatico) {
+  $("btn-entrar").disabled = true;
+  $("btn-entrar").textContent = automatico ? "Verificando tu código…" : "Verificando…";
+  $("gate-error").textContent = "";
+  const resultado = await validarCodigo(codigo);
+  if (resultado !== "ok") {
+    if (esRechazo(resultado)) localStorage.removeItem("vybra_web_codigo");
+    mostrarGate(MENSAJES[resultado] || MENSAJES.sin_conexion);
+    return;
+  }
+  codigoActual = codigo;
+  localStorage.setItem("vybra_web_codigo", codigo);
+  $("gate-ok").classList.remove("hidden");
+  await cargarApp();
+  mostrarDias(codigo);
+  clearInterval(timerRevalidar);
+  timerRevalidar = setInterval(async () => {
+    const r = await validarCodigo(codigoActual);
+    if (esRechazo(r)) {
+      localStorage.removeItem("vybra_web_codigo");
+      mostrarGate(MENSAJES[r]);
+    } else if (r === "ok") {
+      mostrarDias(codigoActual);
+    } /* sin_conexion: no expulsa */
+  }, REVALIDAR_MS);
+}
+
+$("codigo").addEventListener("input", (e) => {
+  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 8);
+});
+$("codigo").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("btn-entrar").click();
+});
+$("btn-entrar").addEventListener("click", () => {
+  const codigo = $("codigo").value.trim();
+  if (codigo.length !== 8) {
+    $("gate-error").textContent = "El código tiene 8 dígitos.";
+    return;
+  }
+  entrar(codigo, false);
+});
+$("btn-salir").addEventListener("click", () => {
+  localStorage.removeItem("vybra_web_codigo");
+  $("codigo").value = "";
+  mostrarGate("");
+});
+
+/* ---------- App ---------- */
+async function cargarApp() {
+  $("gate").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  if (canales.length) return;
+  $("resumen").textContent = "Cargando canales…";
+  try {
+    const url = await playlistUrl();
+    const r = await fetch(url, { cache: "no-cache" });
+    if (!r.ok) throw new Error("lista " + r.status);
+    canales = parsearM3U(await r.text());
+  } catch {
+    $("resumen").textContent = "";
+    $("vacio").classList.remove("hidden");
+    $("vacio").innerHTML = "No se pudo cargar la lista de canales.<br>" +
+      "Revisá tu conexión y recargá la página.";
+    return;
+  }
+  categorias = [];
+  for (const c of canales) if (!categorias.includes(c.grupo)) categorias.push(c.grupo);
+  if (!categorias.includes(categoriaActual)) categoriaActual = categorias[0];
+  dibujarCategorias();
+  dibujarGrilla();
+}
+
+function dibujarCategorias() {
+  const nav = $("cats");
+  nav.innerHTML = "";
+  const especiales = ["⭐ Favoritos", ...categorias];
+  for (const cat of especiales) {
+    const b = document.createElement("button");
+    b.className = "cat" + (cat === categoriaActual ? " active" : "");
+    b.textContent = cat;
+    b.onclick = () => { categoriaActual = cat; dibujarCategorias(); dibujarGrilla(); };
+    nav.appendChild(b);
+  }
+}
+
+function iniciales(nombre) {
+  return nombre.replace(/[^A-Za-zÁÉÍÓÚÑ0-9 ]/g, "").split(/\s+/)
+    .filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase() || "TV";
+}
+const sinAcentos = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function dibujarGrilla() {
+  const q = sinAcentos($("buscar").value.trim());
+  const soloWeb = $("solo-web").checked;
+  visibles = canales.filter(c => {
+    if (q) { if (!sinAcentos(c.nombre).includes(q)) return false; }
+    else if (categoriaActual === "⭐ Favoritos") { if (!favoritos.has(c.clave)) return false; }
+    else if (c.grupo !== categoriaActual) return false;
+    if (soloWeb && !andaEnWeb(c)) return false;
+    return true;
+  });
+  const enWeb = canales.filter(andaEnWeb).length;
+  $("resumen").textContent =
+    canales.length.toLocaleString("es") + " canales · " +
+    enWeb.toLocaleString("es") + " reproducibles en el navegador · " +
+    "mostrando " + Math.min(visibles.length, 400).toLocaleString("es") +
+    (visibles.length > 400 ? " de " + visibles.length.toLocaleString("es") : "") +
+    (q ? " para “" + $("buscar").value.trim() + "”" : " en " + categoriaActual);
+
+  const grid = $("grid");
+  grid.innerHTML = "";
+  $("vacio").classList.toggle("hidden", visibles.length > 0);
+  if (!visibles.length) {
+    $("vacio").innerHTML = categoriaActual === "⭐ Favoritos" && !q
+      ? "Todavía no tenés favoritos.<br>Tocá la estrella de un canal para guardarlo acá."
+      : "No hay canales para mostrar con ese filtro.";
+  }
+  const frag = document.createDocumentFragment();
+  for (const c of visibles.slice(0, 400)) {
+    const card = document.createElement("button");
+    card.className = "chan" + (canalActual && canalActual.clave === c.clave ? " playing" : "");
+    const web = andaEnWeb(c);
+    card.innerHTML =
+      '<span class="badge ' + (web ? "web" : "app") + '">' +
+        (web ? "WEB" : "SOLO APP") + "</span>" +
+      '<span class="star' + (favoritos.has(c.clave) ? " on" : "") + '">' +
+        (favoritos.has(c.clave) ? "★" : "☆") + "</span>" +
+      '<span class="logo"></span><span class="name"></span>';
+    card.querySelector(".name").textContent = c.nombre;
+    const logoBox = card.querySelector(".logo");
+    const ponerIniciales = () => {
+      logoBox.innerHTML = '<span class="initials"></span>';
+      logoBox.querySelector(".initials").textContent = iniciales(c.nombre);
+    };
+    if (c.logo && c.logo.startsWith("https://")) {
+      const img = document.createElement("img");
+      img.loading = "lazy"; img.alt = ""; img.src = c.logo;
+      img.onerror = ponerIniciales;
+      logoBox.appendChild(img);
+    } else ponerIniciales();
+    card.querySelector(".star").addEventListener("click", (e) => {
+      e.stopPropagation();
+      favoritos.has(c.clave) ? favoritos.delete(c.clave) : favoritos.add(c.clave);
+      guardarFavs(); dibujarGrilla(); actualizarBotonFav();
+    });
+    card.addEventListener("click", () => reproducir(c));
+    frag.appendChild(card);
+  }
+  grid.appendChild(frag);
+}
+$("buscar").addEventListener("input", dibujarGrilla);
+$("solo-web").addEventListener("change", dibujarGrilla);
+
+/* ---------- Reproductor ---------- */
+function detenerReproductor() {
+  intento++;
+  if (hls) { hls.destroy(); hls = null; }
+  const v = $("video");
+  v.pause(); v.removeAttribute("src"); v.load();
+}
+function estado(texto) { $("now-status").textContent = texto; }
+
+function actualizarBotonFav() {
+  const b = $("btn-fav");
+  if (!canalActual) { b.classList.add("hidden"); return; }
+  b.classList.remove("hidden");
+  b.textContent = favoritos.has(canalActual.clave) ? "★ Favorito" : "☆ Favorito";
+}
+$("btn-fav").addEventListener("click", () => {
+  if (!canalActual) return;
+  favoritos.has(canalActual.clave)
+    ? favoritos.delete(canalActual.clave) : favoritos.add(canalActual.clave);
+  guardarFavs(); actualizarBotonFav(); dibujarGrilla();
+});
+
+function reproducir(canal) {
+  canalActual = canal;
+  $("now-name").textContent = canal.nombre;
+  actualizarBotonFav();
+  document.querySelectorAll(".chan.playing").forEach(e => e.classList.remove("playing"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  const fuentes = fuentesDe(canal);
+  if (!fuentes.length) {
+    detenerReproductor();
+    estado("Este canal solo se puede ver desde la app Vybra TV (el navegador lo bloquea).");
+    return;
+  }
+  probarFuente(canal, fuentes, 0);
+}
+
+function probarFuente(canal, fuentes, i) {
+  const miIntento = ++intento;
+  if (hls) { hls.destroy(); hls = null; }
+  const video = $("video");
+  const url = fuentes[i];
+  estado(i === 0 ? "Cargando…" : "Probando señal suplente " + i + " de " + (fuentes.length - 1) + "…");
+
+  let avanzo = false;
+  const fallar = () => {
+    if (avanzo || miIntento !== intento) return;
+    avanzo = true;
+    if (i + 1 < fuentes.length) probarFuente(canal, fuentes, i + 1);
+    else estado("Este canal no respondió en el navegador. Probá otro o miralo desde la app.");
+  };
+  const ok = () => {
+    if (miIntento !== intento) return;
+    estado(i === 0 ? "En vivo" : "En vivo (señal suplente)");
+  };
+  const temporizador = setTimeout(() => { if (video.readyState < 2) fallar(); }, 15000);
+  video.onplaying = () => { clearTimeout(temporizador); ok(); };
+  video.onerror = () => { clearTimeout(temporizador); fallar(); };
+
+  const esHls = /\.m3u8($|\?)/.test(url) || !/\.(mp4|webm)($|\?)/.test(url);
+  if (esHls && window.Hls && Hls.isSupported()) {
+    hls = new Hls({ maxBufferLength: 30, liveSyncDurationCount: 3 });
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    hls.on(Hls.Events.ERROR, (_e, data) => {
+      if (!data.fatal) return;
+      clearTimeout(temporizador);
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && data.response &&
+          data.response.code >= 400) fallar();
+      else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) fallar();
+      else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      else fallar();
+    });
+  } else {
+    /* Safari/iPhone reproduce HLS nativo */
+    video.src = url;
+    video.play().catch(() => {});
+  }
+}
+
+function moverCanal(paso) {
+  if (!visibles.length) return;
+  let i = canalActual ? visibles.findIndex(c => c.clave === canalActual.clave) : -1;
+  i = (i + paso + visibles.length) % visibles.length;
+  reproducir(visibles[i]);
+}
+$("btn-prev").addEventListener("click", () => moverCanal(-1));
+$("btn-next").addEventListener("click", () => moverCanal(1));
+
+/* ---------- Arranque ---------- */
+if ("serviceWorker" in navigator && esPaginaSegura) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+const guardado = localStorage.getItem("vybra_web_codigo");
+if (guardado && /^\d{8}$/.test(guardado)) {
+  $("codigo").value = guardado;
+  entrar(guardado, true); /* la home no se muestra hasta validar */
+} else {
+  mostrarGate("");
+}
+</script>
+</body>
+</html>
